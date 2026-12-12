@@ -1,0 +1,7 @@
+node_modules
+dist
+auto-imports.d.ts
+components.d.ts
+# Lockfiles stay local: this example is outside the repo's pnpm workspace.
+package-lock.json
+pnpm-lock.yaml

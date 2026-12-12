@@ -1,0 +1,133 @@
+---
+title: Nuxt UI
+description: A query builder made of Nuxt UI components, as Vue SFCs you copy into a Vue + Vite or Nuxt app.
+metaTitle: "Nuxt UI Query Builder for Vue and Nuxt"
+metaDescription: "Build queries with Nuxt UI v4 components: a qnot kit of Vue SFCs on @qnot/vue, for Vue + Vite or Nuxt, with drag and drop, array groups, functions and async search."
+---
+
+The Nuxt UI kit is a set of Vue single-file components built on [`@qnot/vue`](/docs/guides/vue)'s
+composables and [Nuxt UI](https://ui.nuxt.com) v4. It lives in the repository at
+[`examples/nuxt-ui`](https://github.com/cosscom/qnot/tree/main/examples/nuxt-ui), a runnable Vite
+app, with the kit in `src/components/qnot/`.
+
+You copy the kit into your app as source rather than installing it from npm. Nuxt UI doesn't register
+its components globally: its Vite plugin (or the Nuxt module) auto-imports `U*` components only into
+your app's own SFCs. Once the files are in your project, they compile like the rest of your code
+and you can restyle them freely.
+
+## What's in the kit
+
+| File | Role |
+|---|---|
+| `QnQueryBuilder.vue` | The entry point. Creates or takes a store, supports `v-model`, provides labels and toggles. |
+| `QnGroup.vue` | AND/OR, NOT, add rule / group / list condition, the some / all / none / count editor for array groups, lock, duplicate, remove, the empty-group warning. |
+| `QnRule.vue` | Drag handle, the field picker grouped by struct, operator, compare-with (value / field / function), the error tooltip, lock, duplicate, remove. |
+| `QnValueEditor.vue` | The value input for every editor type (see below). |
+| `QnFunctionEditor.vue`, `QnOperandEditor.vue` | Function calls on either side of a rule, with nested arguments. |
+| `QnNode.vue` | Renders a group or a rule by id. |
+
+Value editors map onto Nuxt UI like this:
+
+| Editor | Component |
+|---|---|
+| text, textarea | `UInput`, `UTextarea` |
+| number, slider | `UInputNumber` (empty is `null`), `USlider` |
+| boolean | `USelect` with yes / no / empty |
+| select, multiselect | `USelectMenu`, `USelectMenu multiple` |
+| list (`in` on free-form fields) | `UInputTags` |
+| date, time, datetime | `UInput` with `type="date"`, `"time"`, `"datetime-local"`. Values stay ISO strings, so `@internationalized/date` isn't needed. |
+| async (`search` on the field) | `USelectMenu` with `ignore-filter`, a 150 ms debounce and an `AbortController` per request |
+
+## Vue + Vite
+
+Set up Nuxt UI for Vue first ([installation guide](https://ui.nuxt.com/docs/getting-started/installation/vue)):
+
+```bash
+pnpm add @nuxt/ui tailwindcss vue-router @qnot/core @qnot/vue
+```
+
+```ts
+// vite.config.ts
+import ui from '@nuxt/ui/vite';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [vue(), ui()] });
+```
+
+```ts
+// src/main.ts
+import './assets/main.css'; // @import "tailwindcss"; @import "@nuxt/ui";
+import ui from '@nuxt/ui/vue-plugin';
+import { createApp } from 'vue';
+import { createRouter, createWebHistory } from 'vue-router';
+import App from './App.vue'; // wraps <RouterView /> in <UApp>
+
+const router = createRouter({ routes: [/* … */], history: createWebHistory() });
+createApp(App).use(router).use(ui).mount('#app');
+```
+
+Then copy `examples/nuxt-ui/src/components/qnot/` to `src/components/qnot/` and use the builder:
+
+```vue
+<script setup lang="ts">
+import { defineFields, f } from '@qnot/core';
+import { ref } from 'vue';
+import QnQueryBuilder from '@/components/qnot/QnQueryBuilder.vue';
+
+const fields = defineFields({ name: f.text(), age: f.number({ min: 0 }), plan: f.enum(['free', 'pro']) });
+const query = ref();
+</script>
+
+<template>
+  <QnQueryBuilder v-model="query" :fields="fields" show-lock />
+</template>
+```
+
+The kit uses Lucide icons (`i-lucide-*`). To bundle them instead of fetching them from the Iconify API
+at runtime, add `@iconify-json/lucide` and pass `ui({ icon: { clientBundle: { scan: true } } })`.
+
+## Nuxt
+
+Add the module ([installation guide](https://ui.nuxt.com/docs/getting-started/installation/nuxt)),
+then copy the kit to `app/components/qnot/`:
+
+```bash
+pnpm add @nuxt/ui tailwindcss @qnot/core @qnot/vue
+```
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+});
+```
+
+Nuxt auto-registers the files under a path prefix (`<QnotQnQueryBuilder>`). Importing the builder
+explicitly keeps the short name:
+
+```vue
+<script setup lang="ts">
+import QnQueryBuilder from '~/components/qnot/QnQueryBuilder.vue';
+</script>
+```
+
+The kit renders on the server. Async searches start only once the component is mounted in the
+browser.
+
+## Props
+
+`QnQueryBuilder` takes the same props as `@qnot/vue`'s `QueryBuilder`, apart from `components`:
+
+| Prop | |
+|---|---|
+| `store` | An existing store. Otherwise pass `fields` and one is created for the component. |
+| `fields`, `initial`, `format`, `settings` | Store options when the builder creates the store. |
+| `v-model` | The query in `format`'s shape (the native query by default). Also emitted as `change`. |
+| `labels` | Partial overrides of `DEFAULT_LABELS` from `@qnot/core`, for i18n. |
+| `show-not` | Show the NOT toggle on groups (default `true`). |
+| `show-lock` | Show lock toggles (default `false`). |
+
+Other components under the builder can read the store with `useStore()`, `useQuery()` or
+`useHistory()` from `@qnot/vue`. To change a piece of the UI, edit its file.
